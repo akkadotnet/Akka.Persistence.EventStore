@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using Akka.Actor;
 using Akka.Persistence.EventStore.Configuration;
+using Akka.Persistence.EventStore.Messages;
 using Akka.Persistence.Journal;
+using Akka.Serialization;
 using EventStore.Client;
 using JetBrains.Annotations;
 
@@ -103,7 +105,7 @@ public class DefaultMessageAdapter(Akka.Serialization.Serialization serializatio
     [PublicAPI]
     protected virtual Task<ReadOnlyMemory<byte>> Serialize(object data)
     {
-        var serializer = serialization.FindSerializerForType(data.GetType(), settings.DefaultSerializer);
+        var serializer = FindSerializer(data.GetType());
 
         return Task.FromResult(new ReadOnlyMemory<byte>(serializer.ToBinary(data)));
     }
@@ -111,11 +113,27 @@ public class DefaultMessageAdapter(Akka.Serialization.Serialization serializatio
     [PublicAPI]
     protected virtual Task<object?> DeSerialize(ReadOnlyMemory<byte> data, Type type)
     {
-        var serializer = serialization.FindSerializerForType(type, settings.DefaultSerializer);
+        var serializer = FindSerializer(type);
 
         return Task.FromResult<object?>(serializer.FromBinary(data.ToArray(), type));
     }
     
+    private Serializer FindSerializer(Type type)
+    {
+        var defaultSerializer = settings.DefaultSerializer;
+        if (string.IsNullOrEmpty(defaultSerializer)
+            && (typeof(IStoredEventMetadata).IsAssignableFrom(type)
+                || typeof(IStoredSnapshotMetadata).IsAssignableFrom(type)
+                || type == typeof(NewPersistenceIdFound)))
+        {
+            // Plugin metadata and projection records retain their existing format under strict serialization.
+            defaultSerializer = serialization.System.Settings.Config.GetString(
+                "akka.actor.serialization-bindings.\"System.Object\"");
+        }
+
+        return serialization.FindSerializerForType(type, defaultSerializer);
+    }
+
     [PublicAPI]
     protected virtual string GetEventType(object data)
     {

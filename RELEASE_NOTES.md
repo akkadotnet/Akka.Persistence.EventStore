@@ -1,3 +1,10 @@
+#### 1.6.0-rc.1 December 27th, 2026 ####
+* Built against [Akka.NET and Akka.Persistence.Hosting 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1). If you are upgrading from 1.5, move to .NET 10 and review the [Akka.NET 1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/GETTING_STARTED_V1.6.md). The `journalBuilder` callback in `WithEventStorePersistence` now applies event adapters and health checks, as documented in the beta2 notes below.
+* Upgrading from beta3 also brings the 5-second default `Ask` timeout and MessagePack 4.1.1 for Serialization V2. Review the [Akka.NET 1.6 breaking changes](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/BREAKING_CHANGES_V1.6.md).
+* Akka.NET now requires explicit serializer bindings for event and snapshot types by default. Set `akka.actor.serialization-settings.allow-unregistered-types = true` to keep the previous JSON fallback.
+* The default adapter continues to use the configured object serializer for EventStore metadata and persistence-ID projection records when they have no explicit binding.
+* **Known limitation:** Events and snapshots written with serializers that supply their own manifest strings, including source-generated serializers, cannot be read back by this plugin. [Track the fix in #93](https://github.com/akkadotnet/Akka.Persistence.EventStore/pull/93).
+
 #### 1.6.0-beta10 December 17th, 2026 ####
 * Built against Akka.NET 1.6.0-beta10. Akka.NET 1.6.0-beta10 changes the default `Ask` timeout from infinite to 5 seconds and moves Serialization V2 to MessagePack 4.1.1. See [Akka.NET v1.6 breaking changes](https://github.com/akkadotnet/akka.net/blob/dev/BREAKING_CHANGES_V1.6.md).
 * NuGet sorts 1.6.0-beta10 below 1.6.0-beta2 through 1.6.0-beta9. Reference this version explicitly: an update to "latest" does not offer it.
