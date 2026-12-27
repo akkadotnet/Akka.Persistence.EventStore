@@ -1,5 +1,6 @@
 #### 1.6.0-rc.1 December 27th, 2026 ####
 * Built against [Akka.NET 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1). Akka.NET now requires explicit serializer bindings for event and snapshot types by default. Set `akka.actor.serialization-settings.allow-unregistered-types = true` to keep the previous JSON fallback.
+* The default adapter continues to use the configured object serializer for EventStore metadata and persistence-ID projection records when they have no explicit binding.
 * **Known limitation:** Events and snapshots written with serializers that supply their own manifest strings, including source-generated serializers, cannot be read back by this plugin. [Track the fix in #93](https://github.com/akkadotnet/Akka.Persistence.EventStore/pull/93).
 
 #### 1.6.0-beta10 December 17th, 2026 ####

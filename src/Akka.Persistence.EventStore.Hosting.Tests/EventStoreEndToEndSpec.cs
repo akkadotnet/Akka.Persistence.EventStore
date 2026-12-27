@@ -20,7 +20,10 @@ public class EventStoreEndToEndSpec(ITestOutputHelper output, EventStoreContaine
 
     protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
     {
-        builder.WithEventStorePersistence(
+        builder.AddHocon(
+                $@"akka.actor.serialization-bindings.""{typeof(List<int>).AssemblyQualifiedName}"" = json",
+                HoconAddMode.Prepend)
+            .WithEventStorePersistence(
                 connectionString: fixture.ConnectionString ?? "",
                 autoInitialize: true,
                 tenant: "hosting-spec")
