@@ -4,60 +4,83 @@ on:
   push:
     tags:
       - '*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build and publish (e.g. 1.6.0-rc.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write # Create the GitHub release
+  id-token: write # NuGet trusted publishing
 
 jobs:
   publish-nuget:
-
-    name: publish-nuget
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
+    name: Pack, publish to NuGet, and create GitHub release
+    runs-on: ubuntu-latest
+    environment: publish
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
 
     steps:
-    - uses: actions/checkout@v7
-    - name: Setup .NET Core
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
-    - name: "Update release notes"
-      shell: pwsh
-      run: |
-        ./build.ps1
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
 
-    - name: Create Packages
-      run:  dotnet pack /p:PackageVersion=${{ github.ref_name }} -c Release -o ./output
+      - name: Update release notes
+        shell: pwsh
+        run: ./build.ps1
 
-    - name: Push Packages
-      run: dotnet nuget push "output/*.nupkg" -k ${{ secrets.NUGET_KEY }} -s https://api.nuget.org/v3/index.json
+      - name: Create packages
+        shell: pwsh
+        run: dotnet pack "-p:PackageVersion=$env:TAG" -c Release -o ./output
 
-    - name: "Extract latest release notes"
-      shell: pwsh
-      run: |
-        $content = Get-Content RELEASE_NOTES.md -Raw
-        # Match from the first #### heading to just before the second one
-        if ($content -match '(?s)(####.+?)(?=\n####|\z)') {
-          $Matches[1].Trim() | Set-Content RELEASE_NOTES_LATEST.md
-        } else {
-          $content | Set-Content RELEASE_NOTES_LATEST.md
-        }
+      - name: NuGet login (OIDC)
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
 
-    - name: release
-      uses: actions/create-release@v1
-      id: create_release
-      with:
-        draft: false
-        prerelease: ${{ contains(github.ref_name, '-') }}
-        release_name: 'Akka.Persistence.EventStore ${{ github.ref_name }}'
-        tag_name: ${{ github.ref }}
-        body_path: RELEASE_NOTES_LATEST.md
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
+      - name: Publish packages to NuGet
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          foreach ($package in Get-ChildItem ./output -Filter *.nupkg -File) {
+            dotnet nuget push $package.FullName -k $env:NUGET_API_KEY -s https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
-    - name: Upload Release Asset
-      uses: AButler/upload-release-assets@v4.0
-      with:
-          repo-token: ${{ github.token }}
-          release-tag: ${{ github.ref_name }}
-          files: 'output/*.nupkg'
+      - name: Extract latest release notes
+        shell: pwsh
+        run: |
+          $content = Get-Content RELEASE_NOTES.md -Raw
+          if ($content -match '(?s)(####.+?)(?=\n####|\z)') {
+            $Matches[1].Trim() | Set-Content RELEASE_NOTES_LATEST.md
+          } else {
+            $content | Set-Content RELEASE_NOTES_LATEST.md
+          }
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:TAG already exists; skipping."
+            exit 0
+          }
+
+          $flags = @()
+          if ($env:TAG.Contains('-')) { $flags += '--prerelease' }
+          $packages = (Get-ChildItem ./output -Filter *.nupkg -File).FullName
+          gh release create $env:TAG --verify-tag --title "Akka.Persistence.EventStore $env:TAG" --notes-file RELEASE_NOTES_LATEST.md @flags @packages
+          exit $LASTEXITCODE
