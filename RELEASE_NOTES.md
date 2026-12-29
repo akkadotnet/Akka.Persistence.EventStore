@@ -1,3 +1,18 @@
+#### 1.6.0-rc.2 December 29th, 2026 ####
+Built against [Akka.NET 1.6.0-rc.2](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.2) and `Akka.Persistence.Hosting` 1.6.0-rc.2. The format of stored events and snapshots is unchanged.
+
+**Akka.NET changes that affect this plugin**
+
+* **Behavior change:** When the journal or snapshot store is unhealthy, the `WithHealthCheck()` check now reports the status you pass to it, which defaults to `Degraded`. It used to report `Unhealthy` whatever you passed. ASP.NET Core answers `Degraded` with HTTP 200 by default, so pass `HealthStatus.Unhealthy` if a probe must fail when the store is down. [Akka.NET #9355](https://github.com/akkadotnet/akka.net/pull/9355)
+* **Behavior change:** When two `WithCustomSerializer` calls bind the same type, the last one now wins, and a `SerializationSetup` added with `AddSetup` is kept. Before a rolling upgrade, check for types bound twice and for setups that were being dropped, because new events and snapshots can be written with a different serializer. Keep the old serializer registered so existing data stays readable. [Akka.NET #9379](https://github.com/akkadotnet/akka.net/pull/9379)
+* **Breaking change:** The two-argument `SnapshotMetadata` constructor is gone. Use the one that takes a timestamp. [Akka.NET #9375](https://github.com/akkadotnet/akka.net/pull/9375)
+
+**Known limitation**
+
+* Events and snapshots written with serializers that supply their own manifest strings, including source-generated serializers, still cannot be read back by this plugin. [Track the fix in #93](https://github.com/akkadotnet/Akka.Persistence.EventStore/pull/93).
+
+See the [Akka.NET v1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.2/GETTING_STARTED_V1.6.md) and [breaking changes](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.2/BREAKING_CHANGES_V1.6.md).
+
 #### 1.6.0-rc.1 December 27th, 2026 ####
 * Built against [Akka.NET and Akka.Persistence.Hosting 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1). If you are upgrading from 1.5, move to .NET 10 and review the [Akka.NET 1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/GETTING_STARTED_V1.6.md). The `journalBuilder` callback in `WithEventStorePersistence` now applies event adapters and health checks, as documented in the beta2 notes below.
 * Upgrading from beta3 also brings the 5-second default `Ask` timeout and MessagePack 4.1.1 for Serialization V2. Review the [Akka.NET 1.6 breaking changes](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/BREAKING_CHANGES_V1.6.md).
