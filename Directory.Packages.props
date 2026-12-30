@@ -5,7 +5,7 @@
     <AkkaHostingVersion>1.6.0-rc.2</AkkaHostingVersion>
     <EventStoreVersion>23.3.9</EventStoreVersion>
     <XunitVersion>3.2.2</XunitVersion>
-    <TestSdkVersion>17.14.1</TestSdkVersion>
+    <TestSdkVersion>18.13.0</TestSdkVersion>
   </PropertyGroup>
   <!-- Akka.NET Package Versions -->
   <ItemGroup>
